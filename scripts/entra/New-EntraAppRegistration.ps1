@@ -73,6 +73,7 @@ param(
     [switch]$GenerateSecret,
     [switch]$RotateSecret,
     [switch]$SecretOnly,
+    [switch]$AllowApiClientSecret,
     [int]$SecretMonths = 24,
     [string]$ProjectName = '',
 
@@ -107,14 +108,14 @@ if ($Type -eq 'E2E' -and [string]::IsNullOrWhiteSpace($ApiAppId)) {
 if ($Type -eq 'E2E' -and (@($ApiRole).Count -eq 0 -or @($ApiRole | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0)) {
     throw "At least one nonempty API application role is required for -Type E2E."
 }
-if ($Type -eq 'Api' -and $SecretOnly) {
+if ($Type -eq 'Api' -and $SecretOnly -and -not $AllowApiClientSecret) {
     throw "A resource server does not need a client secret; -SecretOnly is not valid for -Type Api."
 }
 if ($SecretOnly) {
     $GenerateSecret = $true
     $RotateSecret = $true
 }
-if ($Type -eq 'Api' -and ($GenerateSecret -or $RotateSecret)) {
+if ($Type -eq 'Api' -and ($GenerateSecret -or $RotateSecret) -and -not $AllowApiClientSecret) {
     Write-Warning "A resource server does not need a client secret; ignoring -GenerateSecret/-RotateSecret for -Type Api."
     $GenerateSecret = $false
     $RotateSecret = $false
@@ -239,24 +240,6 @@ function Get-MergedOptionalClaims($app, [string[]]$IdClaims, [string[]]$AccessCl
     }
     if (-not $changed) { return $null }
     return $merged
-}
-
-# Adds resource permissions and keeps everything already granted to other resources.
-function Get-MergedResourceAccess($app, [string]$ResourceAppId, [object[]]$Wanted) {
-    $byResource = [ordered]@{}
-    foreach ($r in @($app.RequiredResourceAccess | Where-Object { $_ })) {
-        $byResource[$r.ResourceAppId] = @($r.ResourceAccess | ForEach-Object { @{ Id = $_.Id; Type = $_.Type } })
-    }
-    if (-not $byResource.Contains($ResourceAppId)) { $byResource[$ResourceAppId] = @() }
-    $changed = $false
-    foreach ($w in $Wanted) {
-        if (-not ($byResource[$ResourceAppId] | Where-Object { $_.Id -eq $w.Id })) {
-            $byResource[$ResourceAppId] += @{ Id = $w.Id; Type = $w.Type }
-            $changed = $true
-        }
-    }
-    if (-not $changed) { return $null }
-    return @($byResource.Keys | ForEach-Object { @{ ResourceAppId = $_; ResourceAccess = @($byResource[$_]) } })
 }
 
 function Get-ApiApplicationRoles($api, [string[]]$RoleNames, [string]$ResourceAppId) {
