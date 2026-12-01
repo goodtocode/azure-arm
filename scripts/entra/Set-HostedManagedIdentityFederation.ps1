@@ -23,8 +23,12 @@ $PSNativeCommandUseErrorActionPreference = $false
 foreach ($id in @($TenantId, $SubscriptionId, $WebApplicationClientId, $WebIdentityPrincipalId, $WebIdentityClientId)) {
     if ($id -eq [guid]::Empty) { throw 'Tenant, subscription, application, and Web managed identity IDs must be nonempty GUIDs.' }
 }
-$hasApi = $ApiApplicationClientId -ne [guid]::Empty
-if ($hasApi -and (-not $ApiAppName -or $ApiIdentityPrincipalId -eq [guid]::Empty -or $ApiIdentityClientId -eq [guid]::Empty)) {
+$apiParameters = @('ApiAppName', 'ApiApplicationClientId', 'ApiIdentityPrincipalId', 'ApiIdentityClientId')
+$hasApi = @($apiParameters | Where-Object { $PSBoundParameters.ContainsKey($_) }).Count -gt 0
+if ($hasApi -and ([string]::IsNullOrWhiteSpace($ApiAppName) -or
+    -not $ApiApplicationClientId -or $ApiApplicationClientId -eq [guid]::Empty -or
+    -not $ApiIdentityPrincipalId -or $ApiIdentityPrincipalId -eq [guid]::Empty -or
+    -not $ApiIdentityClientId -or $ApiIdentityClientId -eq [guid]::Empty)) {
     throw 'API federation requires an app name and nonempty managed identity IDs.'
 }
 

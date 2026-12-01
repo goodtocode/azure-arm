@@ -43,6 +43,27 @@ $global:HostedFederations += @{ App = "$ApplicationClientId"; Principal = "$Mana
         $global:HostedFederations[1].Principal | Should -Be $script:arguments.ApiIdentityPrincipalId
     }
 
+    It 'federates only the web registration when API federation is omitted' {
+        $inputs = $script:arguments.Clone()
+        foreach ($name in @('ApiAppName', 'ApiApplicationClientId', 'ApiIdentityPrincipalId', 'ApiIdentityClientId')) { $inputs.Remove($name) }
+        & $script:path @inputs
+        $global:HostedFederations.Count | Should -Be 1
+        $global:HostedFederations[0].Name | Should -Be 'hosted-web'
+    }
+
+    It 'rejects incomplete or empty API federation settings' -ForEach @(
+        @{ Missing = 'ApiAppName' }, @{ Missing = 'ApiApplicationClientId' },
+        @{ Missing = 'ApiIdentityPrincipalId' }, @{ Missing = 'ApiIdentityClientId' },
+        @{ Missing = 'EmptyApiApplicationClientId' }
+    ) {
+        $inputs = $script:arguments.Clone()
+        if ($Missing -eq 'EmptyApiApplicationClientId') { $inputs.ApiApplicationClientId = [guid]::Empty }
+        else { $inputs.Remove($Missing) }
+        { & $script:path @inputs } | Should -Throw '*API federation requires*'
+        $global:HostedFederations.Count | Should -Be 0
+        Should -Invoke az -Times 0 -Exactly
+    }
+
     It 'checks all attachments before creating either trust' {
         $global:HostedWrongApi = $true
         { & $script:path @script:arguments } | Should -Throw '*expected user-assigned managed identity*'
