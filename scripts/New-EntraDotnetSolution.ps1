@@ -54,10 +54,15 @@ param(
 
     [string]$ApiProjectPath         = "",
 
+    [string]$DownstreamApiClientId = "",
+    [string[]]$DownstreamApiScopes = @('access_as_user'),
+
     # Secrets are gated to prevent credential sprawl
     [switch]$GenerateSecrets,
     [switch]$RotateSecrets,
     [switch]$ShowSecrets,
+    [switch]$SkipProjectConfiguration,
+    [switch]$PassThru,
 
     # Admin consent: print URLs by default, grant programmatically with -AutoConsent
     [switch]$AutoConsent,
@@ -72,6 +77,21 @@ if ($IncludeE2E -and [string]::IsNullOrWhiteSpace($E2EAppRegistrationName)) {
     Write-Error "FATAL: -IncludeE2E requires -E2EAppRegistrationName."
     exit 1
 }
+if ($SkipProjectConfiguration -and ($GenerateSecrets -or $RotateSecrets)) {
+    throw 'Hosted registration reconciliation cannot generate client secrets.'
+}
+if ($PSBoundParameters.ContainsKey('DownstreamApiScopes') -and -not $DownstreamApiClientId) {
+    throw 'DownstreamApiScopes requires DownstreamApiClientId.'
+}
+if ($DownstreamApiClientId) {
+    $downstreamId = [guid]::Empty
+    if (-not [guid]::TryParse($DownstreamApiClientId, [ref]$downstreamId) -or $downstreamId -eq [guid]::Empty) {
+        throw 'DownstreamApiClientId must be a nonempty GUID.'
+    }
+    if ($DownstreamApiScopes.Count -eq 0 -or @($DownstreamApiScopes | Where-Object { [string]::IsNullOrWhiteSpace($_) -or $_ -match '\s' }).Count -gt 0) {
+        throw 'DownstreamApiScopes must contain nonempty scope names without whitespace.'
+    }
+}
 if ($E2EAdditionalApiRoles.Count -gt 0 -and -not $IncludeE2E) {
     throw "Additional automation API roles require -IncludeE2E."
 }
@@ -80,10 +100,12 @@ if (@($E2EAdditionalApiRoles | Where-Object { [string]::IsNullOrWhiteSpace($_) }
 }
 
 # ── .NET SDK (needed for user-secrets); modules are handled by the registration script ─
-$dotnetInstalled = & dotnet --list-sdks 2>$null | Select-String "^$DotNetVersion\."
-if (-not $dotnetInstalled) {
-    Write-Host ".NET SDK $DotNetVersion not found. Installing via winget..."
-    winget install --id Microsoft.DotNet.SDK.$DotNetVersion -e --silent
+if (-not $SkipProjectConfiguration) {
+    $dotnetInstalled = & dotnet --list-sdks 2>$null | Select-String "^$DotNetVersion\."
+    if (-not $dotnetInstalled) {
+        Write-Host ".NET SDK $DotNetVersion not found. Installing via winget..."
+        winget install --id Microsoft.DotNet.SDK.$DotNetVersion -e --silent
+    }
 }
 
 function Invoke-Registration {
@@ -92,13 +114,11 @@ function Invoke-Registration {
         $output = & "$PSScriptRoot\entra\New-EntraAppRegistration.ps1" @Arguments
     }
     catch {
-        Write-Error "FATAL: $Label app registration failed. $($_.Exception.Message)"
-        exit 1
+        throw "FATAL: $Label app registration failed. $($_.Exception.Message)"
     }
     $result = @($output) | Where-Object { $_ -and $_.PSObject.Properties['AppId'] } | Select-Object -Last 1
     if (-not $result) {
-        Write-Error "FATAL: $Label app registration returned no AppId."
-        exit 1
+        throw "FATAL: $Label app registration returned no AppId."
     }
     Write-Host "$Label app ready: $($result.AppId)"
     return $result
@@ -119,12 +139,16 @@ if ($E2EAdditionalApiRoles.Count -gt 0) {
     $apiArgs.StrictApplicationRoles = $E2EAdditionalApiRoles
 }
 $api = Invoke-Registration -Label 'API' -Arguments $apiArgs
-Save-DotnetUserSecrets -Label 'API' -ProjectPath $ApiProjectPath -ShowSecrets:$ShowSecrets -Secrets @{
+if ($DownstreamApiClientId) {
+    & "$PSScriptRoot\entra\Set-EntraDownstreamApiPermission.ps1" -TenantId $TenantId -ClientAppId $api.AppId `
+        -ResourceAppId $DownstreamApiClientId -Scopes $DownstreamApiScopes -GrantAdminConsent:$AutoConsent
+}
+if (-not $SkipProjectConfiguration) { Save-DotnetUserSecrets -Label 'API' -ProjectPath $ApiProjectPath -ShowSecrets:$ShowSecrets -Secrets @{
     "EntraExternalId:Instance"          = $EntraInstanceUrl
     "EntraExternalId:TenantId"          = $TenantId
     "EntraExternalId:ClientId"          = $api.AppId
     "EntraExternalId:ValidateAuthority" = "true"
-} | Out-Null
+} | Out-Null }
 
 # ── Step 2: Web app ───────────────────────────────────────────────────────────
 $web = $null
@@ -158,7 +182,7 @@ if (-not [string]::IsNullOrWhiteSpace($WebAppRegistrationName)) {
     if (-not [string]::IsNullOrWhiteSpace($ResetUserFlowName)) {
         $webSecrets["EntraExternalId:PasswordResetUrl"] = "$($EntraInstanceUrl.TrimEnd('/'))/$TenantId/oauth2/v2.0/authorize?p=$ResetUserFlowName"
     }
-    Save-DotnetUserSecrets -Label 'Web' -ProjectPath $WebProjectPath -Secrets $webSecrets -ShowSecrets:$ShowSecrets | Out-Null
+    if (-not $SkipProjectConfiguration) { Save-DotnetUserSecrets -Label 'Web' -ProjectPath $WebProjectPath -Secrets $webSecrets -ShowSecrets:$ShowSecrets | Out-Null }
 }
 else {
     Write-Host ""
@@ -192,7 +216,7 @@ if ($IncludeE2E) {
         "BackendApi:ClientId"      = $api.AppId
     }
     if ($e2e.Secret) { $e2eSecrets["EntraExternalId:ClientSecret"] = $e2e.Secret }
-    Save-DotnetUserSecrets -Label 'E2E' -ProjectPath $E2EProjectPath -Secrets $e2eSecrets -ShowSecrets:$ShowSecrets | Out-Null
+    if (-not $SkipProjectConfiguration) { Save-DotnetUserSecrets -Label 'E2E' -ProjectPath $E2EProjectPath -Secrets $e2eSecrets -ShowSecrets:$ShowSecrets | Out-Null }
 }
 else {
     Write-Host ""
@@ -223,6 +247,9 @@ else {
 # ── Summary ───────────────────────────────────────────────────────────────────
 Write-Host ""
 Write-Host "══════════════════════════════════════════════════" -ForegroundColor Green
+if ($PassThru) {
+    [pscustomobject]@{ ApiClientId = $api.AppId; WebClientId = if ($web) { $web.AppId } else { '' }; E2EClientId = if ($e2e) { $e2e.AppId } else { '' } }
+}
 Write-Host "  New-EntraDotnetSolution Complete" -ForegroundColor Green
 Write-Host "══════════════════════════════════════════════════" -ForegroundColor Green
 Write-Host "  Tenant:       $TenantId"

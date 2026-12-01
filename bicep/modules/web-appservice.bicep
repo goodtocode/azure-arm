@@ -30,6 +30,9 @@ param appiConnection string
 @minLength(1)
 param planId string
 
+@description('Optional user-assigned managed identity resource ID; the system-assigned identity is retained.')
+param userAssignedIdentityId string = ''
+
 @description('The kind of the Web App. Allowed values: api, app, app,linux, functionapp, functionapp,linux. Default is app.')
 @allowed([
   'api'
@@ -115,8 +118,13 @@ resource webAppResource 'Microsoft.Web/sites@2023-12-01' = {
       ]
     }
   }
-  identity: {
+  identity: empty(userAssignedIdentityId) ? {
     type: 'SystemAssigned'
+  } : {
+    type: 'SystemAssigned, UserAssigned'
+    userAssignedIdentities: {
+      '${userAssignedIdentityId}': {}
+    }
   }
 }
 

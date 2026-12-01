@@ -1,7 +1,10 @@
 BeforeAll {
     $path = Join-Path $PSScriptRoot '..\entra\New-EntraAppRegistration.ps1'
     $ast = [System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
-    $wanted = 'ConvertTo-ScopeSpec', 'New-ScopeSpec', 'ConvertTo-RoleSpec', 'New-RoleSpec', 'Assert-StrictApplicationRoles', 'ConvertTo-ClaimSpec', 'Get-MergedOptionalClaims', 'Get-MergedResourceAccess', 'Get-ApiApplicationRoles', 'Get-MissingApiRoleAssignments'
+    $wanted = 'ConvertTo-ScopeSpec', 'New-ScopeSpec', 'ConvertTo-RoleSpec', 'New-RoleSpec', 'Assert-StrictApplicationRoles', 'ConvertTo-ClaimSpec', 'Get-MergedOptionalClaims', 'Get-ApiApplicationRoles', 'Get-MissingApiRoleAssignments'
+    $commonAst = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot '..\lib\Entra.Common.ps1'), [ref]$null, [ref]$null)
+    $mergeFunction = $commonAst.Find({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-MergedResourceAccess' }, $false)
+    Invoke-Expression $mergeFunction.Extent.Text
 
     # Definitions only: the script itself signs in to Entra, so run just its pure helper functions and lookup tables.
     $assignments = $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -in '$knownText', '$knownRoles' }, $false)

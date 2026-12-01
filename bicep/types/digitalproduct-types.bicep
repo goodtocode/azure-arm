@@ -31,6 +31,11 @@ type webConfig = {
   @maxLength(60)
   @description('Web App name.')
   name: string
+
+  @minLength(3)
+  @maxLength(128)
+  @description('Optional workload-owned user-assigned identity. Omit to preserve system-assigned identity.')
+  userAssignedIdentityName: string?
 }
 
 @export()
