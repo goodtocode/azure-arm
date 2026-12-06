@@ -36,3 +36,20 @@ function Connect-EntraSession {
         }
     }
 }
+
+function Get-MergedResourceAccess($app, [string]$ResourceAppId, [object[]]$Wanted) {
+    $byResource = [ordered]@{}
+    foreach ($r in @($app.RequiredResourceAccess | Where-Object { $_ })) {
+        $byResource[$r.ResourceAppId] = @($r.ResourceAccess | ForEach-Object { @{ Id = $_.Id; Type = $_.Type } })
+    }
+    if (-not $byResource.Contains($ResourceAppId)) { $byResource[$ResourceAppId] = @() }
+    $changed = $false
+    foreach ($w in $Wanted) {
+        if (-not ($byResource[$ResourceAppId] | Where-Object { $_.Id -eq $w.Id })) {
+            $byResource[$ResourceAppId] += @{ Id = $w.Id; Type = $w.Type }
+            $changed = $true
+        }
+    }
+    if (-not $changed) { return $null }
+    return @($byResource.Keys | ForEach-Object { @{ ResourceAppId = $_; ResourceAccess = @($byResource[$_]) } })
+}

@@ -154,6 +154,15 @@ module apiModule '../modules/api-appservice.bicep' = if (hasApi) {
   }
 }
 
+module webIdentity '../modules/id-userassignedidentity.bicep' = if (web.?userAssignedIdentityName != null) {
+  name: 'digitalproduct-web-identity'
+  params: {
+    name: web!.userAssignedIdentityName!
+    location: location
+    tags: tags
+  }
+}
+
 module webModule '../modules/web-appservice.bicep' = if (hasWeb) {
   name: 'digitalproduct-web'
   params: {
@@ -164,6 +173,7 @@ module webModule '../modules/web-appservice.bicep' = if (hasWeb) {
     appiKey: appiKey
     appiConnection: appiConnection
     planId: planId
+    userAssignedIdentityId: web.?userAssignedIdentityName != null ? webIdentity!.outputs.id : ''
     subnetId: subnetId
     vnetRouteAllEnabled: routeAllEnabled
     vnetImagePullEnabled: imagePullEnabled
@@ -253,8 +263,11 @@ output apiPrincipalId string = !hasApi ? '' : api.?userAssignedIdentityName != n
 @description('API user-assigned identity client ID for SQL SID and explicit SqlClient identity selection. Empty for system-assigned identity.')
 output apiManagedIdentityClientId string = api.?userAssignedIdentityName != null ? apiIdentity!.outputs.clientId : ''
 
-@description('Web system-assigned identity object ID. Does not replace user sign-in credentials.')
-output webPrincipalId string = hasWeb ? webModule!.outputs.principalId : ''
+@description('Web user-assigned identity object ID when configured; otherwise system-assigned object ID.')
+output webPrincipalId string = !hasWeb ? '' : web.?userAssignedIdentityName != null ? webIdentity!.outputs.principalId : webModule!.outputs.principalId
+
+@description('Web user-assigned identity client ID. Empty when not configured.')
+output webManagedIdentityClientId string = web.?userAssignedIdentityName != null ? webIdentity!.outputs.clientId : ''
 
 @description('API app name for artifact deployment.')
 output apiAppName string = hasApi ? api!.name : ''

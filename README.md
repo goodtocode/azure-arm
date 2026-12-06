@@ -207,6 +207,21 @@ It adds enabled, application-only roles to the API and grants them to the existi
 identity alongside `Asset.Automation`, preserving unrelated permissions and existing registrations.
 No additional roles are requested by default.
 
+For a workforce-tenant hosted application, `New-EntraDotnetSolution.ps1` also supports
+`-SkipProjectConfiguration -PassThru` to reconcile registrations without writing local
+settings or generating hosted credentials. `-DownstreamApiClientId` and
+`-DownstreamApiScopes` add a delegated API-to-API permission; tenant-wide consent requires
+`-AutoConsent`. Local API callers that need a confidential credential can explicitly use
+`New-EntraAppRegistration.ps1 -Type Api -AllowApiClientSecret` with the secret options.
+Existing confidential-client and External ID flows remain available.
+
+After IaC, `entra/Set-HostedManagedIdentityFederation.ps1` validates the attached web UAMI
+and optionally the API UAMI before reconciling application trust. The registration and
+UAMI must be in the same workload tenant. It uses UAMI principal IDs for trust and client
+IDs for runtime selection; it does not change GitHub deployment federation, remove old
+credentials, or authorize SQL. An API-to-API delegated call still needs OBO and the target
+API's delegated consent; federation does not itself grant application access.
+
 ---
 
 ## Key Features
@@ -419,6 +434,12 @@ az deployment group create `
 
 `api.userAssignedIdentityName` is optional. Omit it to retain the existing system-assigned identity; set it to create a dedicated workload-owned UAMI with a stable client ID. No identity is shared between products by default. `apiPrincipalId` is for Azure RBAC; `apiManagedIdentityClientId` is for SqlClient identity selection and service-principal SQL SID, and is empty for system-assigned identity.
 
+Both digital-product templates also accept optional `web.userAssignedIdentityName`. When
+specified, the web app keeps its system-assigned identity and attaches a dedicated UAMI.
+`webPrincipalId` then identifies that UAMI, and `webManagedIdentityClientId` selects it at
+runtime. When omitted, the principal output remains system-assigned and the client ID is
+empty. Use distinct web and API identities for separate application trusts.
+
 Resource deployment does **not** authorize the identities in SQL. After infrastructure creation, run the following as an already authorized SQL Entra administrator/bootstrap principal (Azure CLI login and SqlServer PowerShell module 22+ required):
 
 ```powershell
@@ -432,7 +453,7 @@ The bootstrap uses explicit client IDs for service-principal SIDs (`TYPE = E`), 
 
 The output contract includes app names, Application Insights resource ID, SQL host/database/resource ID/kind, and identity IDs. App deployment reads these outputs instead of guessing resource names. Runtime SqlClient uses `Authentication=Active Directory Managed Identity` with the UAMI client ID as `User Id`; migration uses its existing Azure CLI/OIDC identity.
 
-LocalDB/SQL Server Windows authentication and local clone/debug scripts are unchanged. A laptop does not require an Azure managed identity, and this resource/bootstrap slice does not remove AI keys or web confidential-client secrets.
+LocalDB/SQL Server Windows authentication and local clone/debug scripts are unchanged. A laptop does not require an Azure managed identity. This resource/bootstrap slice does not remove existing AI keys or confidential-client secrets.
 
 Owned SQL servers select authentication at creation. Changing authentication or the immutable SQL
 administrator login requires operator-managed replacement; pipelines never convert or delete servers.
