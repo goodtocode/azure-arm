@@ -8,7 +8,6 @@ var productIac = 'PRODUCT'
 var environmentIac = 'dev'
 var regionIac = 'wus2'
 var instanceIac = '001'
-var planSku = 'F1'
 var prefix = '${productIac}-${environmentIac}-${regionIac}-${instanceIac}'
 var storagePrefix = toLower('${productIac}${environmentIac}${regionIac}${instanceIac}')
 
@@ -23,7 +22,7 @@ param shared = {
 
 param hosting = {
   appiName: 'mgmt-${environmentIac}-${regionIac}-${instanceIac}-appi'
-  planName: 'mgmt-${environmentIac}-${regionIac}-${planSku}-${instanceIac}-asp'
+  planName: 'mgmt-${environmentIac}-${regionIac}-${instanceIac}-asp'
 }
 
 // Components: delete a line to skip that component.

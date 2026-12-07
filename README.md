@@ -152,6 +152,8 @@ How a workload template is configured (`workload-digitalproduct`):
 - `vnet` points to an existing subnet (mode 3).
 - `web`, `api`, `sql`, and `func` are each optional objects. Supply one to deploy that component; omit it to skip.
 
+App Service plan names omit the SKU; configure the SKU on the plan itself. Shared modes reference an existing plan, so provision it with a SKU compatible with the selected mode before deploying. Changing an existing plan's name creates a separate Azure resource rather than renaming it; verify app moves and retire the old plan only after migration.
+
 Example variables file (mode 2, API and SQL only):
 
 ```bicep
@@ -164,7 +166,7 @@ param tags = { Environment: 'dev', CostCenter: '0000' }
 param shared = { resourceGroupName: 'ScopeOrTenant-mgmt-dev-wus2-001-rg' }
 param hosting = {
   appiName: 'mgmt-dev-wus2-001-appi'
-  planName: 'mgmt-dev-wus2-F1-001-asp'
+  planName: 'mgmt-dev-wus2-001-asp'
 }
 param api = { name: 'PRODUCT-dev-wus2-001-api', userAssignedIdentityName: 'PRODUCT-dev-wus2-001-api-id' }
 param sql = {

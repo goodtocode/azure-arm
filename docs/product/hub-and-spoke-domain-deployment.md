@@ -47,7 +47,7 @@ The zero-trust hub network template is a work in progress: its private DNS zones
 | platform-shared-mgmt.bicep | platform-shared-mgmt-dev.bicepparam | spoke-management-dev-wus2-001-rg | Application Insights | spoke-management-dev-wus2-001-appi |
 | platform-shared-mgmt.bicep | platform-shared-mgmt-dev.bicepparam | spoke-management-dev-wus2-001-rg | App Configuration | spoke-management-dev-wus2-001-appcs |
 | platform-shared-mgmt.bicep | platform-shared-mgmt-dev.bicepparam | spoke-management-dev-wus2-001-rg | Key Vault | spoke-management-dev-001-kv |
-| platform-shared-mgmt.bicep | platform-shared-mgmt-dev.bicepparam | spoke-management-dev-wus2-001-rg | App Service Plan | spoke-management-dev-wus2-f1-001-asp |
+| platform-shared-mgmt.bicep | platform-shared-mgmt-dev.bicepparam | spoke-management-dev-wus2-001-rg | App Service Plan | spoke-management-dev-wus2-001-asp |
 | platform-shared-mgmt.bicep | platform-shared-mgmt-dev.bicepparam | hub-management-plat-wus2-001-rg | Sentinel Workspace | hub-management-plat-wus2-001-log |
 
 ## Platform Spoke Analytics
