@@ -1,5 +1,12 @@
 # Copilot Instructions for azure-arm
 
+## AI Data Handling
+
+- Permit ordinary organization-owned code, Azure infrastructure, architecture, epics, and features in an approved development environment without a per-request override. These categories alone are not evidence of prohibited disclosure. Treat clearly synthetic placeholders and template identities as examples, not real personal data.
+- Stop and request a redacted or synthetic example for secrets, credentials, tokens, private keys, payment card data, authentication data, or prohibited personal or regulated data. Do not reproduce sensitive values. Respect applicable customer, third-party, and intellectual-property restrictions.
+- Warn and request clarification or sanitization only when there is a specific reason to believe material is restricted or unapproved. When safe and available, identify the category, applicable rule, and file or section without reproducing sensitive values; do not claim to know the cause of an opaque provider refusal.
+- A separately approved Microsoft Foundry profile may allow additional organizational data classifications after review of the actual endpoint, model offering, deployment, processing and retention terms, access controls, and contractual requirements. A Foundry label alone does not establish approval or verify routing; never-send categories and other provider and tool boundaries still apply.
+
 ## Repository IaC Model
 
 - This repository uses an atomic IaC design:
