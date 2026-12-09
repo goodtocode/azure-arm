@@ -1,5 +1,10 @@
 # Copilot Instructions for azure-arm
 
+## Agent Tooling and Languages
+- Never assume Node.js or Python is installed. Do not require either for routine agent commands, scripts, tests, or validation; use existing supported tooling instead.
+- Prefer PowerShell for scripting and automation, and C# for enterprise application code.
+- Use an existing Node.js or Python dependency only when the task actually requires it and its availability has been verified; do not install either merely for agent convenience.
+
 ## AI Data Handling
 
 - Permit ordinary organization-owned code, Azure infrastructure, architecture, epics, and features in an approved development environment without a per-request override. These categories alone are not evidence of prohibited disclosure. Treat clearly synthetic placeholders and template identities as examples, not real personal data.
