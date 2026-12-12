@@ -1,5 +1,23 @@
 # Copilot Instructions for azure-arm
 
+## Agent Tooling and Languages
+- Never assume Node.js or Python is installed. Do not require either for routine agent commands, scripts, tests, or validation; use existing supported tooling instead.
+- Prefer PowerShell for scripting and automation, and C# for enterprise application code.
+- Use an existing Node.js or Python dependency only when the task actually requires it and its availability has been verified; do not install either merely for agent convenience.
+
+## Narrow Agent Operations
+- Prefer built-in file, search, and edit tools and narrow, read-only operations; limit searches and reads to the relevant files and output.
+- For shell commands, use simple, clearly scoped operations and repository-relative paths when the working directory is known and the tool permits them. Preserve the actual target and use absolute paths when required.
+- Separate inspection from changes; run the smallest relevant validation first. Avoid unnecessary broad scans, chained commands, installs, and scripts with side effects.
+- Never disguise an action, change its target, bypass a security control, or skip necessary validation to avoid approval. Request required approval for consequential or destructive operations.
+
+## AI Data Handling
+
+- Permit ordinary organization-owned code, Azure infrastructure, architecture, epics, and features in an approved development environment without a per-request override. These categories alone are not evidence of prohibited disclosure. Treat clearly synthetic placeholders and template identities as examples, not real personal data.
+- Stop and request a redacted or synthetic example for secrets, credentials, tokens, private keys, payment card data, authentication data, or prohibited personal or regulated data. Do not reproduce sensitive values. Respect applicable customer, third-party, and intellectual-property restrictions.
+- Warn and request clarification or sanitization only when there is a specific reason to believe material is restricted or unapproved. When safe and available, identify the category, applicable rule, and file or section without reproducing sensitive values; do not claim to know the cause of an opaque provider refusal.
+- A separately approved Microsoft Foundry profile may allow additional organizational data classifications after review of the actual endpoint, model offering, deployment, processing and retention terms, access controls, and contractual requirements. A Foundry label alone does not establish approval or verify routing; never-send categories and other provider and tool boundaries still apply.
+
 ## Repository IaC Model
 
 - This repository uses an atomic IaC design:

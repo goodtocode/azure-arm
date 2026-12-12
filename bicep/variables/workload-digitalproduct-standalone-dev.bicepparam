@@ -18,7 +18,7 @@ param tags = { Environment: environmentIac, CostCenter: '0000' }
 
 param hosting = {
   appiName: '${prefix}-appi'
-  planName: '${prefix}-F1-asp'
+  planName: '${prefix}-asp'
   planSku: 'F1'
   workspaceName: '${prefix}-log'
 }

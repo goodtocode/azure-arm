@@ -9,7 +9,6 @@ var productIac = 'PRODUCT'
 var environmentIac = 'dev'
 var regionIac = 'wus2'
 var instanceIac = '001'
-var planSku = 'P1'
 var prefix = '${productIac}-${environmentIac}-${regionIac}-${instanceIac}'
 var storagePrefix = toLower('${productIac}${environmentIac}${regionIac}${instanceIac}')
 var networkSubscriptionId = '00000000-0000-0000-0000-000000000000'
@@ -26,7 +25,7 @@ param shared = {
 
 param hosting = {
   appiName: 'mgmt-${environmentIac}-${regionIac}-${instanceIac}-appi'
-  planName: 'mgmt-${environmentIac}-${regionIac}-${planSku}-${instanceIac}-asp'
+  planName: 'mgmt-${environmentIac}-${regionIac}-${instanceIac}-asp'
 }
 
 param vnet = {

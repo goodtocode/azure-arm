@@ -160,6 +160,7 @@ module apiModule '../modules/api-appservice.bicep' = if (hasApi) {
     vnetImagePullEnabled: imagePullEnabled
     vnetContentShareEnabled: true
     vnetBackupRestoreEnabled: backupRestoreEnabled
+    frontDoorId: api.?frontDoorId ?? ''
   }
 }
 
@@ -202,6 +203,7 @@ module webModule '../modules/web-appservice.bicep' = if (hasWeb) {
     vnetImagePullEnabled: imagePullEnabled
     vnetContentShareEnabled: true
     vnetBackupRestoreEnabled: backupRestoreEnabled
+    frontDoorId: web.?frontDoorId ?? ''
   }
 }
 

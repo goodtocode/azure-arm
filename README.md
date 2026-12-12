@@ -152,6 +152,8 @@ How a workload template is configured (`workload-digitalproduct`):
 - `vnet` points to an existing subnet (mode 3).
 - `web`, `api`, `sql`, and `func` are each optional objects. Supply one to deploy that component; omit it to skip.
 
+App Service plan names omit the SKU; configure the SKU on the plan itself. Shared modes reference an existing plan, so provision it with a SKU compatible with the selected mode before deploying. Changing an existing plan's name creates a separate Azure resource rather than renaming it; verify app moves and retire the old plan only after migration.
+
 Example variables file (mode 2, API and SQL only):
 
 ```bicep
@@ -164,7 +166,7 @@ param tags = { Environment: 'dev', CostCenter: '0000' }
 param shared = { resourceGroupName: 'ScopeOrTenant-mgmt-dev-wus2-001-rg' }
 param hosting = {
   appiName: 'mgmt-dev-wus2-001-appi'
-  planName: 'mgmt-dev-wus2-F1-001-asp'
+  planName: 'mgmt-dev-wus2-001-asp'
 }
 param api = { name: 'PRODUCT-dev-wus2-001-api', userAssignedIdentityName: 'PRODUCT-dev-wus2-001-api-id' }
 param sql = {
@@ -394,6 +396,40 @@ deletes an existing profile. Standard is approximately USD 35/month and Premium 
 before request/transfer and any separate WAF charges. An existing Premium profile cannot be
 downgraded in place. Keep edge disabled until it has a real ingress purpose, and restrict origins
 to the selected Front Door profile before treating WAF as a protection boundary. Retain app auth/TLS.
+
+For new shared-edge installations, use `platform-shared-edge-staged` and its matching
+`-plat.bicepparam` instead of the legacy one-endpoint-per-origin example. It uses one
+endpoint, a separate origin group and route per hostname, managed certificates, and WAF
+associations. Its empty origin list creates no profile. The parameter file contains
+commented examples using reserved example domains.
+
+1. Prepare owned Azure DNS zones with `platform-shared-dns`; migrate and verify existing
+   records and registrar delegation separately. Preserve DNSSEC continuity if enabled.
+2. Set origin hostnames and public zone/label pairs in the staged parameters. Bind each
+   App Service public hostname with its required `asuid` DNS ownership record before
+   setting `originHostHeader` to the public hostname. Static Web Apps normally retain
+   their Azure origin Host. Origin TLS name checking remains enabled.
+3. Run `prepare` and wait for every custom domain to be approved; run `route` and verify
+   WAF associations, certificates, application health and authentication. The template
+   creates validation TXT records but does not print their values.
+4. For additional redirects on an existing edge, use `platform-shared-edge-redirects`
+   with `prepare`, then `route`. Include **all** existing protected custom domains in
+   `origins`; the route phase replaces the shared security policy's association list.
+   Redirect rules return HTTPS 301 and preserve paths and queries.
+5. After verification, use `platform-shared-edge-publish` to publish non-apex CNAMEs
+   without redeploying the edge. Review every what-if; provider-managed fields may
+   appear as differences. The separate staged workflow example in `github-actions`
+   performs approval, WAF and HTTP checks before publication.
+6. Migrate backend callers, setup and monitoring to public routes and test sign-in and
+   sign-out before restricting origins. Set the digital-product `frontDoorId` on web
+   and API components to allow `AzureFrontDoor.Backend` with the matching
+   `X-Azure-FDID` and deny unmatched application traffic. The App Service modules keep
+   SCM restrictions independent. Static Web Apps require Standard and their own
+   forwarding-gateway configuration. Verify public traffic, direct-origin denial and
+   deployment access in each workload.
+
+The apex is intentionally excluded: do not cut it over until its certificate renewal and
+DNS strategy are verified. Standard WAF has custom rules only; managed rules require Premium.
 
 For the automated consumer setup, copy the complete `bicep/modules`, `bicep/types`,
 `bicep/templates`, and selected `bicep/variables` folders into `.azure/`, and `scripts/`

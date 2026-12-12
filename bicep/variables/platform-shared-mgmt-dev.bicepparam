@@ -22,5 +22,5 @@ param appcsName = '${productIac}-${environmentIac}-${regionIac}-${instanceIac}-a
 param appcsSku = 'free'
 param kvName = '${productIac}-${environmentIac}-${instanceIac}-kv'
 param planSku = planSkuIac
-param planName = '${productIac}-${environmentIac}-${regionIac}-${planSkuIac}-${instanceIac}-asp'
+param planName = '${productIac}-${environmentIac}-${regionIac}-${instanceIac}-asp'
 param networkAccess = 'public'

@@ -79,6 +79,9 @@ param vnetBackupRestoreEnabled bool = false
 @allowed(['Enabled', 'Disabled'])
 param publicNetworkAccess string = 'Enabled'
 
+@description('Front Door profile ID. When set, the main site accepts traffic only from that Front Door profile; SCM access remains independently managed.')
+param frontDoorId string = ''
+
 resource webAppResource 'Microsoft.Web/sites@2023-12-01' = {
   name: name
   location: location
@@ -98,6 +101,22 @@ resource webAppResource 'Microsoft.Web/sites@2023-12-01' = {
       ftpsState: 'Disabled'
       webSocketsEnabled: websockets
       alwaysOn: alwaysOn
+      ipSecurityRestrictionsDefaultAction: empty(frontDoorId) ? 'Allow' : 'Deny'
+      ipSecurityRestrictions: empty(frontDoorId) ? null : [
+        {
+          name: 'Allow Front Door'
+          action: 'Allow'
+          priority: 100
+          ipAddress: 'AzureFrontDoor.Backend'
+          tag: 'ServiceTag'
+          headers: {
+            'X-Azure-FDID': [
+              frontDoorId
+            ]
+          }
+        }
+      ]
+      scmIpSecurityRestrictionsUseMain: false
       appSettings: [
         {
           name: 'APPINSIGHTS_INSTRUMENTATIONKEY'
