@@ -397,6 +397,39 @@ before request/transfer and any separate WAF charges. An existing Premium profil
 downgraded in place. Keep edge disabled until it has a real ingress purpose, and restrict origins
 to the selected Front Door profile before treating WAF as a protection boundary. Retain app auth/TLS.
 
+For new shared-edge installations, use `platform-shared-edge-staged` and its matching
+`-plat.bicepparam` instead of the legacy one-endpoint-per-origin example. It uses one
+endpoint, a separate origin group and route per hostname, managed certificates, and WAF
+associations. Its empty origin list creates no profile. The parameter file contains
+commented examples using reserved example domains.
+
+1. Prepare owned Azure DNS zones with `platform-shared-dns`; migrate and verify existing
+   records and registrar delegation separately. Preserve DNSSEC continuity if enabled.
+2. Set origin hostnames and public zone/label pairs in the staged parameters. Bind each
+   App Service public hostname with its required `asuid` DNS ownership record before
+   setting `originHostHeader` to the public hostname. Static Web Apps normally retain
+   their Azure origin Host. Origin TLS name checking remains enabled.
+3. Run `prepare` and wait for every custom domain to be approved; run `route` and verify
+   WAF associations, certificates, application health and authentication. The template
+   creates validation TXT records but does not print their values.
+4. For additional redirects on an existing edge, use `platform-shared-edge-redirects`
+   with `prepare`, then `route`. Include **all** existing protected custom domains in
+   `origins`; the route phase replaces the shared security policy's association list.
+   Redirect rules return HTTPS 301 and preserve paths and queries.
+5. After verification, use `platform-shared-edge-publish` to publish non-apex CNAMEs
+   without redeploying the edge. Review every what-if; provider-managed fields may
+   appear as differences. The separate staged workflow example in `github-actions`
+   performs approval, WAF and HTTP checks before publication.
+6. Migrate backend callers, setup and monitoring to public routes and test sign-in and
+   sign-out before restricting origins. App Service must allow `AzureFrontDoor.Backend`
+   **and** the matching `X-Azure-FDID`, deny unmatched application traffic, and retain
+   separately managed SCM access. Static Web Apps require Standard and their own
+   forwarding-gateway configuration. These examples do not configure App Service
+   restrictions or prove deployment access; implement and verify them per workload.
+
+The apex is intentionally excluded: do not cut it over until its certificate renewal and
+DNS strategy are verified. Standard WAF has custom rules only; managed rules require Premium.
+
 For the automated consumer setup, copy the complete `bicep/modules`, `bicep/types`,
 `bicep/templates`, and selected `bicep/variables` folders into `.azure/`, and `scripts/`
 into `.azure/scripts/`. The companion `github-actions` repository supplies the root

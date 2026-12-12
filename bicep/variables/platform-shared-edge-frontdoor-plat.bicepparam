@@ -23,11 +23,11 @@ param afdSku = 'Standard_AzureFrontDoor'
 param wafMode = 'Prevention'
 param wafRateLimitThreshold = 300
 
-// One entry per product. Use a separate hostname per product, e.g. compass.censic.cloud.
+// One entry per product. Use a separate hostname per product.
 param origins = [
   // {
-  //   name: 'compass'
-  //   originHostName: 'compass-prod.azurewebsites.net'
-  //   customDomainHostName: 'compass.censic.cloud'
+  //   name: 'app'
+  //   originHostName: 'app-prod.azurewebsites.net'
+  //   customDomainHostName: 'app.example.com'
   // }
 ]

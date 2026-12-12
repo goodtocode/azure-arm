@@ -29,3 +29,6 @@ resource afd 'Microsoft.Cdn/profiles@2023-05-01' = {
 }
 
 output id string = afd.id
+
+@description('Azure-assigned Front Door identifier used for origin restrictions.')
+output frontDoorId string = afd.properties.frontDoorId

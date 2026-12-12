@@ -17,6 +17,69 @@ Describe 'Low-cost edge Bicep contract' {
         $template.outputs.resourceId.value | Should -Match "if\(variables\('hasOrigins'\)"
     }
 
+    Describe 'Staged shared edge Bicep contract' {
+        It 'does not publish public DNS or expose domain verification values in the edge deployment' {
+            $json = az bicep build --stdout --file "$bicep\templates\platform-shared-edge-staged.bicep"
+            $LASTEXITCODE | Should -Be 0
+            $template = ($json -join "`n") | ConvertFrom-Json -AsHashtable
+            @($template.resources.Values | Where-Object type -eq 'Microsoft.Network/dnsZones/CNAME').Count | Should -Be 0
+            @($template.outputs.Keys | Where-Object { $_ -match '(?i)token|validation' }).Count | Should -Be 0
+            $template.parameters.origins.defaultValue | Should -BeNullOrEmpty
+            $template.parameters.phase.allowedValues | Should -Be @('prepare', 'route')
+        }
+
+        It 'publishes only CNAME resources in the separate DNS deployment' {
+            $json = az bicep build --stdout --file "$bicep\templates\platform-shared-edge-publish.bicep"
+            $LASTEXITCODE | Should -Be 0
+            $template = ($json -join "`n") | ConvertFrom-Json -AsHashtable
+            $resources = @($template.resources.Values | Where-Object { -not $_.existing })
+            $resources.Count | Should -Be 1
+            $resources[0].type | Should -Be 'Microsoft.Network/dnsZones/CNAME'
+        }
+
+        It 'uses HTTPS permanent redirects while preserving paths and query strings' {
+            $json = az bicep build --stdout --file "$bicep\modules\afdrule-frontdoorredirect.bicep"
+            $LASTEXITCODE | Should -Be 0
+            $template = ($json -join "`n") | ConvertFrom-Json -AsHashtable
+            $resources = if ($template.resources -is [array]) { $template.resources } else { $template.resources.Values }
+            $rule = @($resources | Where-Object type -eq 'Microsoft.Cdn/profiles/ruleSets/rules')[0]
+            $action = $rule.properties.actions[0]
+            $action.name | Should -Be 'UrlRedirect'
+            $action.parameters.redirectType | Should -Be 'Moved'
+            $action.parameters.destinationProtocol | Should -Be 'Https'
+            $action.parameters.ContainsKey('customPath') | Should -BeFalse
+            $action.parameters.ContainsKey('customQueryString') | Should -BeFalse
+        }
+
+        It 'keeps the default endpoint disabled and origin certificate checking enabled' {
+            $json = az bicep build --stdout --file "$bicep\modules\afdroute-frontdoorroute.bicep"
+            $LASTEXITCODE | Should -Be 0
+            $template = ($json -join "`n") | ConvertFrom-Json -AsHashtable
+            $resources = if ($template.resources -is [array]) { $template.resources } else { $template.resources.Values }
+            $route = @($resources | Where-Object type -eq 'Microsoft.Cdn/profiles/afdEndpoints/routes')[0]
+            $route.properties.linkToDefaultDomain | Should -Be 'Disabled'
+            $route.properties.forwardingProtocol | Should -Be 'HttpsOnly'
+            $json = az bicep build --stdout --file "$bicep\modules\afdgroup-frontdoororigin.bicep"
+            $LASTEXITCODE | Should -Be 0
+            $template = ($json -join "`n") | ConvertFrom-Json -AsHashtable
+            $resources = if ($template.resources -is [array]) { $template.resources } else { $template.resources.Values }
+            $origin = @($resources | Where-Object type -eq 'Microsoft.Cdn/profiles/originGroups/origins')[0]
+            $origin.properties.enforceCertificateNameCheck | Should -BeTrue
+        }
+
+        It 'stages redirect domains separately from WAF and route association' {
+            $json = az bicep build --stdout --file "$bicep\templates\platform-shared-edge-redirects.bicep"
+            $LASTEXITCODE | Should -Be 0
+            $template = ($json -join "`n") | ConvertFrom-Json -AsHashtable
+            $domain = @($template.resources.Values | Where-Object name -like '*afdRedirectDomain-*')[0]
+            $route = @($template.resources.Values | Where-Object name -like '*afdRedirectRoute-*')[0]
+            $security = @($template.resources.Values | Where-Object name -eq 'afdSecurityName')[0]
+            $domain.condition | Should -Be "[equals(parameters('phase'), 'prepare')]"
+            $route.condition | Should -Be "[equals(parameters('phase'), 'route')]"
+            $security.condition | Should -Be "[equals(parameters('phase'), 'route')]"
+        }
+    }
+
     It 'uses custom rate limiting on Standard and keeps managed rules Premium-only' {
         $json = az bicep build --stdout --file "$bicep\modules\fdfp-frontdoorwafpolicy.bicep"
         $LASTEXITCODE | Should -Be 0
