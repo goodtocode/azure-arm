@@ -36,6 +36,11 @@ type webConfig = {
   @maxLength(128)
   @description('Optional workload-owned user-assigned identity. Omit to preserve system-assigned identity.')
   userAssignedIdentityName: string?
+
+  @minLength(36)
+  @maxLength(36)
+  @description('Front Door profile ID used to restrict this app to a matching Front Door origin.')
+  frontDoorId: string?
 }
 
 @export()
@@ -50,6 +55,11 @@ type apiConfig = {
   @maxLength(128)
   @description('Optional workload-owned user-assigned identity. Omit to preserve system-assigned identity.')
   userAssignedIdentityName: string?
+
+  @minLength(36)
+  @maxLength(36)
+  @description('Front Door profile ID used to restrict this app to a matching Front Door origin.')
+  frontDoorId: string?
 }
 
 @export()

@@ -421,11 +421,12 @@ commented examples using reserved example domains.
    appear as differences. The separate staged workflow example in `github-actions`
    performs approval, WAF and HTTP checks before publication.
 6. Migrate backend callers, setup and monitoring to public routes and test sign-in and
-   sign-out before restricting origins. App Service must allow `AzureFrontDoor.Backend`
-   **and** the matching `X-Azure-FDID`, deny unmatched application traffic, and retain
-   separately managed SCM access. Static Web Apps require Standard and their own
-   forwarding-gateway configuration. These examples do not configure App Service
-   restrictions or prove deployment access; implement and verify them per workload.
+   sign-out before restricting origins. Set the digital-product `frontDoorId` on web
+   and API components to allow `AzureFrontDoor.Backend` with the matching
+   `X-Azure-FDID` and deny unmatched application traffic. The App Service modules keep
+   SCM restrictions independent. Static Web Apps require Standard and their own
+   forwarding-gateway configuration. Verify public traffic, direct-origin denial and
+   deployment access in each workload.
 
 The apex is intentionally excluded: do not cut it over until its certificate renewal and
 DNS strategy are verified. Standard WAF has custom rules only; managed rules require Premium.
