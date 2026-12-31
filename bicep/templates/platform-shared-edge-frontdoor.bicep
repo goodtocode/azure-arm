@@ -27,6 +27,9 @@ param wafMode string = 'Prevention'
 @description('Specifies the maximum requests per client IP per minute before blocking. 0 disables the rate limit rule.')
 param wafRateLimitThreshold int = 300
 
+@description('Host-scoped Front Door reconnaissance path policies. Environment parameter files own the include/exclude lists.')
+param wafProbePathPolicies probePathPolicyType[] = []
+
 @description('Products served through Front Door, one endpoint per entry. Empty skips edge resource creation and its fixed base fee; it does not delete existing resources.')
 param origins originType[] = []
 
@@ -50,6 +53,16 @@ type originType = {
   healthProbePath: string?
 }
 
+type probePathPolicyType = {
+  @minLength(1)
+  @maxLength(60)
+  name: string
+  hostNames: string[]
+  @minLength(1)
+  blockedUriPrefixes: string[]
+  excludedUriPrefixes: string[]
+}
+
 var hasOrigins = !empty(origins)
 
 module afd '../modules/afd-azurefrontdoor.bicep' = if (hasOrigins) {
@@ -70,6 +83,7 @@ module waf '../modules/fdfp-frontdoorwafpolicy.bicep' = if (hasOrigins) {
     sku: afdSku
     mode: wafMode
     rateLimitThreshold: wafRateLimitThreshold
+    probePathPolicies: wafProbePathPolicies
   }
 }
 

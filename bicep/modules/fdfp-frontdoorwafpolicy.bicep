@@ -37,6 +37,26 @@ param botManagerRuleSetVersion string = '1.1'
 @maxValue(100000)
 param rateLimitThreshold int = 300
 
+@description('Host-scoped reconnaissance path policies. An empty list disables path blocking.')
+param probePathPolicies probePathPolicyType[] = []
+
+type probePathPolicyType = {
+  @description('Alphanumeric rule identifier, unique within this policy.')
+  @minLength(1)
+  @maxLength(60)
+  name: string
+
+  @description('Exact public host names to which the policy applies. Empty applies it to every associated host.')
+  hostNames: string[]
+
+  @description('Case-insensitive URI prefixes blocked by this policy.')
+  @minLength(1)
+  blockedUriPrefixes: string[]
+
+  @description('Case-insensitive URI prefixes excluded from this policy.')
+  excludedUriPrefixes: string[]
+}
+
 var defaultRuleSet = {
   ruleSetType: 'Microsoft_DefaultRuleSet'
   ruleSetVersion: defaultRuleSetVersion
@@ -68,6 +88,49 @@ var rateLimitRule = {
   ]
 }
 
+var probePathRules = [for (policy, i) in probePathPolicies: {
+  name: policy.name
+  priority: 10 + i
+  enabledState: 'Enabled'
+  ruleType: 'MatchRule'
+  action: 'Block'
+  matchConditions: concat(
+    !empty(policy.hostNames) ? [
+      {
+        matchVariable: 'RequestHeader'
+        selector: 'Host'
+        operator: 'Equal'
+        negateCondition: false
+        transforms: [
+          'Lowercase'
+        ]
+        matchValue: policy.hostNames
+      }
+    ] : [],
+    [
+      {
+        matchVariable: 'RequestUri'
+        operator: 'BeginsWith'
+        negateCondition: false
+        transforms: [
+          'Lowercase'
+        ]
+        matchValue: policy.blockedUriPrefixes
+      }
+    ],
+    !empty(policy.excludedUriPrefixes) ? [
+      {
+        matchVariable: 'RequestUri'
+        operator: 'BeginsWith'
+        negateCondition: true
+        transforms: [
+          'Lowercase'
+        ]
+        matchValue: policy.excludedUriPrefixes
+      }
+    ] : [])
+}]
+
 resource waf 'Microsoft.Network/frontdoorWebApplicationFirewallPolicies@2024-02-01' = {
   name: name
   location: 'global'
@@ -88,9 +151,9 @@ resource waf 'Microsoft.Network/frontdoorWebApplicationFirewallPolicies@2024-02-
       ] : []
     }
     customRules: {
-      rules: rateLimitThreshold > 0 ? [
-        rateLimitRule
-      ] : []
+      rules: concat(
+        rateLimitThreshold > 0 ? [rateLimitRule] : [],
+        probePathRules)
     }
   }
 }

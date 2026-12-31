@@ -26,6 +26,9 @@ param wafMode string = 'Prevention'
 @maxValue(100000)
 param wafRateLimitThreshold int = 300
 
+@description('Host-scoped Front Door reconnaissance path policies. Environment parameter files own the include/exclude lists.')
+param wafProbePathPolicies probePathPolicyType[] = []
+
 @description('Prepare domains and validation records, then route approved domains.')
 @allowed(['prepare', 'route'])
 param phase string = 'prepare'
@@ -75,6 +78,16 @@ type redirectType = {
   destinationHost: string
 }
 
+type probePathPolicyType = {
+  @minLength(1)
+  @maxLength(60)
+  name: string
+  hostNames: string[]
+  @minLength(1)
+  blockedUriPrefixes: string[]
+  excludedUriPrefixes: string[]
+}
+
 var hasOrigins = !empty(origins)
 var hasRoutes = hasOrigins && phase == 'route'
 var customDomainNames = map(concat(origins, redirects), item => replace('${item.label}-${item.zoneName}', '.', '-'))
@@ -108,6 +121,7 @@ module waf '../modules/fdfp-frontdoorwafpolicy.bicep' = if (hasOrigins) {
     sku: afdSku
     mode: wafMode
     rateLimitThreshold: wafRateLimitThreshold
+    probePathPolicies: wafProbePathPolicies
   }
 }
 

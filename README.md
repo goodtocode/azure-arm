@@ -391,6 +391,16 @@ az deployment group create \
 
 The edge template defaults to Standard Front Door with custom-rule WAF and a configurable
 300 requests/client-IP/minute rate limit. Managed threat/bot rule sets are Premium-only.
+Reconnaissance URI blocking is opt-in and defaults to an empty policy list. Consumers
+define host-scoped `wafProbePathPolicies` in their own variables files, with an
+include list in `blockedUriPrefixes` and a narrower exception list in
+`excludedUriPrefixes`. Matching uses lowercase request values and exact public host
+names; an empty host list intentionally scopes a policy to every associated host.
+The starter does not assume Node, React, Python, PHP, WordPress, or any organization
+specific routes. In particular, `/development`, `/production`, and technology paths
+belong in a consuming environment's variables only after confirming they are not
+legitimate routes. A blocked count or 404 count is evidence for investigation, not by
+itself proof that a request family should be denied.
 Empty `origins` skips new profile/WAF creation, avoiding the fixed profile base fee; it never
 deletes an existing profile. Standard is approximately USD 35/month and Premium USD 330/month
 before request/transfer and any separate WAF charges. An existing Premium profile cannot be
