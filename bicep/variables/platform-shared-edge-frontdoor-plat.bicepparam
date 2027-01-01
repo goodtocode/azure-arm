@@ -22,6 +22,8 @@ param afdName = '${productIac}-${environmentIac}-${instanceIac}-afd'
 param afdSku = 'Standard_AzureFrontDoor'
 param wafMode = 'Prevention'
 param wafRateLimitThreshold = 300
+// Environment owners explicitly opt in to host-scoped URI blocking.
+param wafProbePathPolicies = []
 
 // One entry per product. Use a separate hostname per product.
 param origins = [

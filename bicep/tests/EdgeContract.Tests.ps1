@@ -9,6 +9,7 @@ Describe 'Low-cost edge Bicep contract' {
         $template = ($json -join "`n") | ConvertFrom-Json
         $template.parameters.afdSku.defaultValue | Should -Be 'Standard_AzureFrontDoor'
         $template.parameters.wafRateLimitThreshold.defaultValue | Should -Be 300
+        $template.parameters.wafProbePathPolicies.defaultValue | Should -BeNullOrEmpty
         $template.parameters.origins.defaultValue | Should -BeNullOrEmpty
         $resources = if ($template.resources -is [array]) { $template.resources } else { $template.resources.PSObject.Properties.Value }
         $modules = @($resources | Where-Object { $_.type -eq 'Microsoft.Resources/deployments' -and $_.name -in @('afdName', 'wafName') })
@@ -92,7 +93,27 @@ Describe 'Low-cost edge Bicep contract' {
         $template.parameters.mode.defaultValue | Should -Be 'Prevention'
         $template.variables.rateLimitRule.action | Should -Be 'Block'
         $template.variables.rateLimitRule.rateLimitDurationInMinutes | Should -Be 1
+        $template.parameters.probePathPolicies.defaultValue | Should -BeNullOrEmpty
         $template.parameters.sku.allowedValues | Should -Contain 'Premium_AzureFrontDoor'
+    }
+
+    It 'supports host-scoped blocked URI prefixes and exclusions without assuming a technology stack' {
+        $json = az bicep build-params --stdout --file "$bicep\tests\fixtures\waf-probe-policies.bicepparam"
+        $LASTEXITCODE | Should -Be 0
+        $compiled = ($json -join "`n") | ConvertFrom-Json
+        $parameters = ($compiled.parametersJson | ConvertFrom-Json -AsHashtable).parameters
+        $policies = $parameters.probePathPolicies.value
+        $policies.Count | Should -Be 1
+        $policies[0].name | Should -Be 'ProductionReconnaissance'
+        $policies[0].hostNames | Should -Contain 'app.example.com'
+        $policies[0].blockedUriPrefixes | Should -Contain '/development'
+        $policies[0].excludedUriPrefixes | Should -Contain '/production/health'
+
+        $moduleJson = az bicep build --stdout --file "$bicep\modules\fdfp-frontdoorwafpolicy.bicep"
+        $LASTEXITCODE | Should -Be 0
+        $module = ($moduleJson -join "`n") | ConvertFrom-Json -AsHashtable
+        $module.variables.copy[0].input.matchConditions | Should -Match "'matchVariable', 'RequestUri'"
+        $module.variables.copy[0].input.matchConditions | Should -Match "'negateCondition', true\(\)"
     }
 
     It 'compiles the low-cost edge parameter file' {
@@ -102,5 +123,6 @@ Describe 'Low-cost edge Bicep contract' {
         $parameters = ($compiled.parametersJson | ConvertFrom-Json).parameters
         $parameters.afdSku.value | Should -Be 'Standard_AzureFrontDoor'
         $parameters.wafRateLimitThreshold.value | Should -Be 300
+        $parameters.wafProbePathPolicies.value.Count | Should -Be 0
     }
 }
