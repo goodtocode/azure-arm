@@ -54,6 +54,7 @@ type probePathPolicyType = {
   blockedUriPrefixes: string[]
 
   @description('Case-insensitive URI prefixes excluded from this policy.')
+  @maxLength(80)
   excludedUriPrefixes: string[]
 }
 
@@ -88,14 +89,28 @@ var rateLimitRule = {
   ]
 }
 
-var probePathRules = [for (policy, i) in probePathPolicies: {
-  name: policy.name
+var probePathRuleParts = flatten(map(probePathPolicies, (policy, policyIndex) =>
+  flatten(map(range(0, max(1, length(policy.hostNames) == 0 ? 1 : (length(policy.hostNames) + 9) / 10)), (hostChunkIndex) =>
+    map(range(0, (length(policy.blockedUriPrefixes) + 9) / 10), (blockedChunkIndex) => {
+      policyIndex: policyIndex
+      policyName: policy.name
+      hostChunkIndex: hostChunkIndex
+      hostNames: length(policy.hostNames) == 0
+        ? []
+        : take(skip(policy.hostNames, hostChunkIndex * 10), 10)
+      blockedChunkIndex: blockedChunkIndex
+      blockedUriPrefixes: take(skip(policy.blockedUriPrefixes, blockedChunkIndex * 10), 10)
+      excludedUriPrefixes: policy.excludedUriPrefixes
+    })))))
+
+var probePathRules = [for (part, i) in probePathRuleParts: {
+  name: '${part.policyName}-${part.hostChunkIndex + 1}-${part.blockedChunkIndex + 1}'
   priority: 10 + i
   enabledState: 'Enabled'
   ruleType: 'MatchRule'
   action: 'Block'
   matchConditions: concat(
-    !empty(policy.hostNames) ? [
+    !empty(part.hostNames) ? [
       {
         matchVariable: 'RequestHeader'
         selector: 'Host'
@@ -104,7 +119,7 @@ var probePathRules = [for (policy, i) in probePathPolicies: {
         transforms: [
           'Lowercase'
         ]
-        matchValue: policy.hostNames
+        matchValue: part.hostNames
       }
     ] : [],
     [
@@ -115,20 +130,18 @@ var probePathRules = [for (policy, i) in probePathPolicies: {
         transforms: [
           'Lowercase'
         ]
-        matchValue: policy.blockedUriPrefixes
+        matchValue: part.blockedUriPrefixes
       }
     ],
-    !empty(policy.excludedUriPrefixes) ? [
-      {
-        matchVariable: 'RequestUri'
-        operator: 'BeginsWith'
-        negateCondition: true
-        transforms: [
-          'Lowercase'
-        ]
-        matchValue: policy.excludedUriPrefixes
-      }
-    ] : [])
+    map(range(0, (length(part.excludedUriPrefixes) + 9) / 10), (excludedChunkIndex) => {
+      matchVariable: 'RequestUri'
+      operator: 'BeginsWith'
+      negateCondition: true
+      transforms: [
+        'Lowercase'
+      ]
+      matchValue: take(skip(part.excludedUriPrefixes, excludedChunkIndex * 10), 10)
+    }))
 }]
 
 resource waf 'Microsoft.Network/frontdoorWebApplicationFirewallPolicies@2024-02-01' = {

@@ -401,6 +401,10 @@ specific routes. In particular, `/development`, `/production`, and technology pa
 belong in a consuming environment's variables only after confirming they are not
 legitimate routes. A blocked count or 404 count is evidence for investigation, not by
 itself proof that a request family should be denied.
+Front Door permits at most 10 match values in one custom-rule condition. The reusable
+module expands host and blocked-prefix lists into deterministic rule chunks of 10, and
+expands exclusion lists into negated chunks, so an environment list may exceed 10 without
+changing OR/NOT semantics or generating a service-invalid WAF policy.
 Empty `origins` skips new profile/WAF creation, avoiding the fixed profile base fee; it never
 deletes an existing profile. Standard is approximately USD 35/month and Premium USD 330/month
 before request/transfer and any separate WAF charges. An existing Premium profile cannot be
