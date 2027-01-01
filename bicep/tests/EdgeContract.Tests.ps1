@@ -112,6 +112,9 @@ Describe 'Low-cost edge Bicep contract' {
         $moduleJson = az bicep build --stdout --file "$bicep\modules\fdfp-frontdoorwafpolicy.bicep"
         $LASTEXITCODE | Should -Be 0
         $module = ($moduleJson -join "`n") | ConvertFrom-Json -AsHashtable
+        $module.variables.copy[0].input.name | Should -Not -Match '-'
+        $module.variables.copy[0].input.name | Should -Match 'Host'
+        $module.variables.copy[0].input.name | Should -Match 'Paths'
         $expressions = @($module.variables.copy[0].input.matchConditions, $module.variables.probePathRuleParts) -join ' '
         $expressions | Should -Match 'take\(skip'
         $expressions | Should -Match 'mul\(.*hostChunkIndex'

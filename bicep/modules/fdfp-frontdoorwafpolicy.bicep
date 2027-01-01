@@ -104,7 +104,7 @@ var probePathRuleParts = flatten(map(probePathPolicies, (policy, policyIndex) =>
     })))))
 
 var probePathRules = [for (part, i) in probePathRuleParts: {
-  name: '${part.policyName}-${part.hostChunkIndex + 1}-${part.blockedChunkIndex + 1}'
+  name: '${part.policyName}Host${part.hostChunkIndex + 1}Paths${part.blockedChunkIndex + 1}'
   priority: 10 + i
   enabledState: 'Enabled'
   ruleType: 'MatchRule'
