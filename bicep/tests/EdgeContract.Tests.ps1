@@ -105,15 +105,18 @@ Describe 'Low-cost edge Bicep contract' {
         $policies = $parameters.probePathPolicies.value
         $policies.Count | Should -Be 1
         $policies[0].name | Should -Be 'ProductionReconnaissance'
-        $policies[0].hostNames | Should -Contain 'app.example.com'
-        $policies[0].blockedUriPrefixes | Should -Contain '/development'
-        $policies[0].excludedUriPrefixes | Should -Contain '/production/health'
+        $policies[0].hostNames.Count | Should -Be 12
+        $policies[0].blockedUriPrefixes.Count | Should -Be 30
+        $policies[0].excludedUriPrefixes.Count | Should -Be 11
 
         $moduleJson = az bicep build --stdout --file "$bicep\modules\fdfp-frontdoorwafpolicy.bicep"
         $LASTEXITCODE | Should -Be 0
         $module = ($moduleJson -join "`n") | ConvertFrom-Json -AsHashtable
-        $module.variables.copy[0].input.matchConditions | Should -Match "'matchVariable', 'RequestUri'"
-        $module.variables.copy[0].input.matchConditions | Should -Match "'negateCondition', true\(\)"
+        $expressions = @($module.variables.copy[0].input.matchConditions, $module.variables.probePathRuleParts) -join ' '
+        $expressions | Should -Match 'take\(skip'
+        $expressions | Should -Match 'mul\(.*hostChunkIndex'
+        $expressions | Should -Match 'mul\(.*blockedChunkIndex'
+        $expressions | Should -Match 'mul\(.*excludedChunkIndex'
     }
 
     It 'compiles the low-cost edge parameter file' {
